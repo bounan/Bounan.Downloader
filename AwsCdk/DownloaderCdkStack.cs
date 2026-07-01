@@ -36,7 +36,7 @@ internal sealed class DownloaderCdkStack : Stack
 
         var logGroup = CreateLogGroup();
         SetErrorAlarm(config, logGroup);
-        SetNoLogsAlarm(config, logGroup);
+        SetStaleSqsMessagesAlarm(config, videoRegisteredQueue);
         _ = logGroup.GrantWrite(user);
 
         var accessKey = new CfnAccessKey(this, "AccessKey", new CfnAccessKeyProps { UserName = user.UserName });
@@ -77,7 +77,7 @@ internal sealed class DownloaderCdkStack : Stack
     {
         var newEpisodesTopic = Topic.FromTopicArn(this, "VideoRegisteredTopic", config.VideoRegisteredTopicArn);
 
-        var queueProps = new QueueProps { RetentionPeriod = Duration.Minutes(5) };
+        var queueProps = new QueueProps { RetentionPeriod = Duration.Days(1) };
         var newEpisodesQueue = new Queue(this, "VideoRegisteredQueue", queueProps);
         _ = newEpisodesTopic.AddSubscription(new SqsSubscription(newEpisodesQueue));
 
@@ -140,35 +140,35 @@ internal sealed class DownloaderCdkStack : Stack
         alarm.AddAlarmAction(new AlarmActions.SnsAction(topic));
     }
 
-    private void SetNoLogsAlarm(DownloaderCdkStackConfig config, LogGroup logGroup)
+    private void SetStaleSqsMessagesAlarm(DownloaderCdkStackConfig config, Queue queue)
     {
-        var noLogsMetric = new Metric(
+        var oldestMessageAgeMetric = new Metric(
             new MetricProps
             {
-                Namespace = "AWS/Logs",
-                MetricName = "IncomingLogEvents",
+                Namespace = "AWS/SQS",
+                MetricName = "ApproximateAgeOfOldestMessage",
                 DimensionsMap = new Dictionary<string, string>
                 {
-                    { "LogGroupName", logGroup.LogGroupName },
+                    { "QueueName", queue.QueueName },
                 },
-                Statistic = "Sum",
-                Period = Duration.Minutes(5),
+                Statistic = "Maximum",
+                Period = Duration.Minutes(1),
             });
 
         var alarmProps = new AlarmProps
         {
-            Metric = noLogsMetric,
-            Threshold = 0,
-            ComparisonOperator = ComparisonOperator.LESS_THAN_OR_EQUAL_TO_THRESHOLD,
+            Metric = oldestMessageAgeMetric,
+            Threshold = 300,
+            ComparisonOperator = ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             EvaluationPeriods = 1,
-            TreatMissingData = TreatMissingData.BREACHING,
-            AlarmDescription = "Alarm if no logs received within 5 minutes",
+            TreatMissingData = TreatMissingData.NOT_BREACHING,
+            AlarmDescription = "Alarm if the SQS queue has visible messages older than 5 minutes",
         };
-        var noLogAlarm = new Alarm(this, "NoLogsAlarm", alarmProps);
+        var alarm = new Alarm(this, "StaleSqsMessagesAlarm", alarmProps);
 
-        var topic = new Topic(this, "NoLogAlarmSnsTopic", new TopicProps());
+        var topic = new Topic(this, "StaleSqsMessagesAlarmSnsTopic", new TopicProps());
         _ = topic.AddSubscription(new EmailSubscription(config.AlertEmail));
-        noLogAlarm.AddAlarmAction(new AlarmActions.SnsAction(topic));
+        alarm.AddAlarmAction(new AlarmActions.SnsAction(topic));
     }
 
     private void SaveRuntimeParameter(
