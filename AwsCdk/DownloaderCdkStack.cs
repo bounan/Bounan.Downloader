@@ -200,10 +200,6 @@ internal sealed class DownloaderCdkStack : Stack
                     BotToken = config.UploadBotToken,
                     DestinationChatId = config.UploadDestinationChatId,
                 },
-                Processing = new
-                {
-                    EncodeHevc = true,
-                },
             },
             Thumbnail = new
             {
