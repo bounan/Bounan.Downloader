@@ -7,6 +7,9 @@
   <ItemGroup>
     <PackageReference Include="Amazon.Extensions.Configuration.SystemsManager"/>
     <PackageReference Include="AWS.Logger.AspNetCore"/>
+    <PackageReference Include="AWSSDK.AppConfigData" />
+    <PackageReference Include="AWSSDK.CloudWatchLogs" />
+    <PackageReference Include="AWSSDK.SimpleSystemsManagement" />
     <PackageReference Include="Microsoft.Extensions.Hosting"/>
     <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations"/>
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />

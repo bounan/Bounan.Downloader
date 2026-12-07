@@ -1,7 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
 using Amazon.SQS;
 using Amazon.SQS.Model;
-using Bounan.Downloader.Application.Options;
 using Bounan.Downloader.Domain.Helpers;
 using Bounan.Downloader.Infrastructure.Options;
 using Bounan.Downloader.Worker.Abstractions;
@@ -17,14 +15,10 @@ internal sealed partial class SqsClient : BackgroundService
     public SqsClient(
         ILogger<SqsClient> logger,
         IOptions<SqsOptions> sqsOptions,
-        IOptions<ProcessingOptions> processingOptions,
-        IOptions<ThreadingOptions> threadingOptions,
         IAmazonSQS amazonSqs,
         IJobSignalSender jobSignalSender)
     {
         ArgumentNullException.ThrowIfNull(sqsOptions);
-        ArgumentNullException.ThrowIfNull(processingOptions);
-        ArgumentNullException.ThrowIfNull(threadingOptions);
 
         Logger = logger;
         AmazonAmazonSqs = amazonSqs;
@@ -52,7 +46,6 @@ internal sealed partial class SqsClient : BackgroundService
         AmazonAmazonSqs.Dispose();
     }
 
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types")]
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         Guard.NotNull(receiveMessageRequest.WaitTimeSeconds, nameof(receiveMessageRequest.WaitTimeSeconds));
@@ -88,7 +81,7 @@ internal sealed partial class SqsClient : BackgroundService
 
                 Log.RunningVideoProcessing(Logger);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 Log.FailedToReceiveMessage(Logger, ex.Message);
                 await Task.Delay(errorRetryIntervalMs, stoppingToken);

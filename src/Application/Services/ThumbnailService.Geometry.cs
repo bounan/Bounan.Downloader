@@ -1,11 +1,8 @@
-using System.Diagnostics.CodeAnalysis;
-using SkiaSharp;
 using PointF = SkiaSharp.SKPoint;
 using RectangleF = SkiaSharp.SKRect;
 
 namespace Bounan.Downloader.Application.Services;
 
-[SuppressMessage("StyleCop.CSharp.OrderingRules", "SA1202:Elements should be ordered by access")]
 internal partial class ThumbnailService
 {
     private static class Geometry
@@ -21,6 +18,14 @@ internal partial class ThumbnailService
             private const int PaddingTop = 70;
             private const int TextPadding = 15;
 
+            public static PointF[] Polygon => [TopLeft, TopRight, BottomRight, BottomLeft];
+
+            public static RectangleF TextRectangle => new(
+                TopLeft.X,
+                TopLeft.Y + TextPadding,
+                TopLeft.X + BaseWidth - (2 * TextPadding),
+                TopLeft.Y + Height - TextPadding);
+
             private static float ExtraWidth => (float)(Math.Sin(Angle) * Height);
 
             private static PointF TopLeft => new(TmbWidth - BaseWidth, PaddingTop);
@@ -30,14 +35,6 @@ internal partial class ThumbnailService
             private static PointF BottomRight => new(TmbWidth, PaddingTop + Height);
 
             private static PointF BottomLeft => new(TmbWidth - BaseWidth - ExtraWidth, PaddingTop + Height);
-
-            public static PointF[] Polygon => [TopLeft, TopRight, BottomRight, BottomLeft];
-
-            public static RectangleF TextRectangle => new(
-                TopLeft.X,
-                TopLeft.Y + TextPadding,
-                TopLeft.X + BaseWidth - (2 * TextPadding),
-                TopLeft.Y + Height - TextPadding);
         }
 
         public static class AnimeName
@@ -50,8 +47,6 @@ internal partial class ThumbnailService
             public static class Large
             {
                 private const int BaseWidth = 1220;
-
-                private static float ExtraWidth => (float)(Math.Sin(Angle) * Height);
 
                 public static PointF TopLeft => new(((float)TmbWidth / 2) - ((float)BaseWidth / 2), Top);
 
@@ -68,15 +63,17 @@ internal partial class ThumbnailService
                     TopLeft.Y + TextPadding,
                     TopLeft.X + BaseWidth,
                     TopLeft.Y + Height - TextPadding);
+
+                private static float ExtraWidth => (float)(Math.Sin(Angle) * Height);
             }
 
             public static class MediumLeft
             {
+                public static readonly PointF TopLeft = new(Large.TopLeft.X - Between - Width, Top);
+
                 private const int Width = 60;
 
                 private static readonly float ExtraWidth = (float)(Math.Sin(Angle) * Height);
-
-                public static readonly PointF TopLeft = new(Large.TopLeft.X - Between - Width, Top);
 
                 private static readonly PointF TopRight = new(Large.TopLeft.X - Between, Top);
 
@@ -85,7 +82,7 @@ internal partial class ThumbnailService
                 private static readonly PointF BottomLeft =
                     new(Large.TopLeft.X - Between - Width - ExtraWidth, Top + Height);
 
-                public static readonly PointF[] Polygon = [TopLeft, TopRight, BottomRight, BottomLeft];
+                public static PointF[] Polygon { get; } = [TopLeft, TopRight, BottomRight, BottomLeft];
             }
 
             public static class SmallLeft
@@ -104,18 +101,18 @@ internal partial class ThumbnailService
                 private static readonly PointF BottomLeft =
                     new(MediumLeft.TopLeft.X - Between - Width - ExtraWidth, Top + Height);
 
-                public static readonly PointF[] Polygon = [TopLeft, TopRight, BottomRight, BottomLeft];
+                public static PointF[] Polygon { get; } = [TopLeft, TopRight, BottomRight, BottomLeft];
             }
 
             public static class MediumRight
             {
+                public static readonly PointF TopRight = new(Large.TopRight.X + Between + Width, Top);
+
                 private const int Width = 60;
 
                 private static readonly float ExtraWidth = (float)(Math.Sin(Angle) * Height);
 
                 private static readonly PointF TopLeft = new(Large.TopRight.X + Between, Top);
-
-                public static readonly PointF TopRight = new(Large.TopRight.X + Between + Width, Top);
 
                 private static readonly PointF BottomRight =
                     new(Large.TopRight.X + Between + Width - ExtraWidth, Top + Height);
@@ -123,7 +120,7 @@ internal partial class ThumbnailService
                 private static readonly PointF BottomLeft =
                     new(Large.TopRight.X + Between - ExtraWidth, Top + Height);
 
-                public static readonly PointF[] Polygon = [TopLeft, TopRight, BottomRight, BottomLeft];
+                public static PointF[] Polygon { get; } = [TopLeft, TopRight, BottomRight, BottomLeft];
             }
 
             public static class SmallRight
@@ -142,7 +139,7 @@ internal partial class ThumbnailService
                 private static readonly PointF BottomLeft =
                     new(MediumRight.TopRight.X + Between - ExtraWidth, Top + Height);
 
-                public static readonly PointF[] Polygon = [TopLeft, TopRight, BottomRight, BottomLeft];
+                public static PointF[] Polygon { get; } = [TopLeft, TopRight, BottomRight, BottomLeft];
             }
         }
 
@@ -151,6 +148,14 @@ internal partial class ThumbnailService
             private const int BaseWidth = 550;
             private const int Height = 125;
             private const int TextPadding = 15;
+
+            public static PointF[] Polygon => [TopLeft, TopRight, BottomRight, BottomLeft];
+
+            public static RectangleF TextRectangle => new(
+                TopLeft.X,
+                TopLeft.Y + TextPadding,
+                TopLeft.X + BaseWidth,
+                TopLeft.Y + Height - TextPadding);
 
             private static float ExtraWidth => (float)(Math.Sin(Angle) * Height);
 
@@ -161,14 +166,6 @@ internal partial class ThumbnailService
             private static PointF BottomRight => new(TopLeft.X + BaseWidth, TopLeft.Y + Height);
 
             private static PointF BottomLeft => new(TopLeft.X - ExtraWidth, TopLeft.Y + Height);
-
-            public static PointF[] Polygon => [TopLeft, TopRight, BottomRight, BottomLeft];
-
-            public static RectangleF TextRectangle => new(
-                TopLeft.X,
-                TopLeft.Y + TextPadding,
-                TopLeft.X + BaseWidth,
-                TopLeft.Y + Height - TextPadding);
         }
 
         public static class Dub
@@ -176,6 +173,14 @@ internal partial class ThumbnailService
             private const int BaseWidth = 487;
             private const int Height = 125;
             private const int TextPadding = 15;
+
+            public static PointF[] Polygon => [TopLeft, TopRight, BottomRight, BottomLeft];
+
+            public static RectangleF TextRectangle => new(
+                TopLeft.X,
+                TopLeft.Y + TextPadding,
+                TopLeft.X + BaseWidth - ExtraWidth,
+                TopLeft.Y + Height - TextPadding);
 
             private static float ExtraWidth => (float)(Math.Sin(Angle) * Height);
 
@@ -186,14 +191,6 @@ internal partial class ThumbnailService
             private static PointF BottomLeft => new(TopRight.X - BaseWidth - ExtraWidth, TopRight.Y + Height);
 
             private static PointF TopLeft => new(TopRight.X - BaseWidth, TopRight.Y);
-
-            public static PointF[] Polygon => [TopLeft, TopRight, BottomRight, BottomLeft];
-
-            public static RectangleF TextRectangle => new(
-                TopLeft.X,
-                TopLeft.Y + TextPadding,
-                TopLeft.X + BaseWidth - ExtraWidth,
-                TopLeft.Y + Height - TextPadding);
         }
     }
 }

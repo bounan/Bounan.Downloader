@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Bounan.Downloader.Application.Options;
 using Bounan.Downloader.Infrastructure.Options;
 using Microsoft.Extensions.Options;
@@ -15,9 +14,13 @@ internal class ConfigurationLoggingService(
     IOptions<LoanApiOptions> loanApiOptions)
     : IHostedService
 {
-    [SuppressMessage("Performance", "CA1873:Avoid potentially expensive logging")]
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        if (!logger.IsEnabled(LogLevel.Information))
+        {
+            return Task.CompletedTask;
+        }
+
         logger.LogInformation(
             "Configuration values:\n" +
             "AniManOptions: {@AniManOptions}\n" +

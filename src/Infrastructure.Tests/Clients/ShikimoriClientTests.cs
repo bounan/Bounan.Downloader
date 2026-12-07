@@ -126,7 +126,7 @@ internal sealed class ShikimoriClientTests
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await sut.GetTitleAsync(21, CancellationToken.None));
-        Assert.That(ex.Message, Does.Contain("Received wrong anime"));
+        Assert.That(ex?.Message, Does.Contain("Received wrong anime"));
     }
 
     [Test]

@@ -11,12 +11,10 @@ internal static class ImageContextExtensions
         pathBuilder.AddPoly(points.ToArray(), close: true);
         using var path = pathBuilder.Detach();
 
-        using var paint = new SKPaint
-        {
-            Color = color,
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill,
-        };
+        using var paint = new SKPaint();
+        paint.Color = color;
+        paint.IsAntialias = true;
+        paint.Style = SKPaintStyle.Fill;
 
         canvas.DrawPath(path, paint);
     }
@@ -29,7 +27,8 @@ internal static class ImageContextExtensions
         SKRect layoutArea,
         float fontSize)
     {
-        using var font = CreateFont(typeface, fontSize);
+        using var font = new SKFont(typeface, fontSize);
+        ConfigureFont(font);
         font.MeasureText(text, out var bounds);
         float scale = Math.Min(layoutArea.Width / bounds.Width, layoutArea.Height / bounds.Height);
         scale = Math.Min(scale, 1);
@@ -46,7 +45,8 @@ internal static class ImageContextExtensions
         SKRect layoutArea,
         float fontSize)
     {
-        using var font = CreateFont(typeface, fontSize);
+        using var font = new SKFont(typeface, fontSize);
+        ConfigureFont(font);
 
         // Use the same ten-percent steps as the reference layout when reflowing text.
         string[] lines;
@@ -67,14 +67,11 @@ internal static class ImageContextExtensions
         DrawCenteredText(canvas, font, lines, color, layoutArea);
     }
 
-    private static SKFont CreateFont(SKTypeface typeface, float size)
+    private static void ConfigureFont(SKFont font)
     {
-        return new SKFont(typeface, size)
-        {
-            LinearMetrics = true,
-            Subpixel = true,
-            Hinting = SKFontHinting.None,
-        };
+        font.LinearMetrics = true;
+        font.Subpixel = true;
+        font.Hinting = SKFontHinting.None;
     }
 
     private static void DrawCenteredText(
@@ -87,7 +84,9 @@ internal static class ImageContextExtensions
         var metrics = font.Metrics;
         float baselineSpan = (lines.Length - 1) * font.Size;
         float firstBaseline = layoutArea.MidY - ((baselineSpan + metrics.Ascent + metrics.Descent) / 2);
-        using var paint = new SKPaint { Color = color, IsAntialias = true };
+        using var paint = new SKPaint();
+        paint.Color = color;
+        paint.IsAntialias = true;
         for (int i = 0; i < lines.Length; i++)
         {
             canvas.DrawText(lines[i], layoutArea.MidX, firstBaseline + (i * font.Size), SKTextAlign.Center, font, paint);

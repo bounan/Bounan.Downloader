@@ -51,7 +51,8 @@ internal partial class ThumbnailService : IThumbnailService
         string renamedDub = GetDubName(videoKey.Dub);
         Log.GotAnimeName(Logger, videoKey, animeName, renamedDub);
 
-        using var thumbnail = CreateWatermark(animeName, renamedDub, videoKey.Episode, thumbnailOptions.BotId);
+        using var thumbnail = new SKBitmap(Geometry.TmbWidth, Geometry.TmbHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
+        DrawWatermark(thumbnail, animeName, renamedDub, videoKey.Episode, thumbnailOptions.BotId);
         Log.CreatedWatermark(Logger, thumbnail.Width, thumbnail.Height);
 
         // Composite at twice Telegram's thumbnail resolution to antialias the small lettering.
@@ -99,10 +100,8 @@ internal partial class ThumbnailService : IThumbnailService
             ?? throw new InvalidDataException("The thumbnail response did not contain a supported image.");
     }
 
-    [SuppressMessage("Reliability", "CA2000", Justification = "Ownership is transferred to the caller.")]
-    private static SKBitmap CreateWatermark(string animeName, string dub, int episode, string botName)
+    private static void DrawWatermark(SKBitmap watermark, string animeName, string dub, int episode, string botName)
     {
-        var watermark = new SKBitmap(Geometry.TmbWidth, Geometry.TmbHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(watermark);
         canvas.Clear(SKColors.Transparent);
 
@@ -117,8 +116,6 @@ internal partial class ThumbnailService : IThumbnailService
         {
             DrawDub(canvas, dub);
         }
-
-        return watermark;
     }
 
     private static void DrawBotName(SKCanvas canvas, string botName)

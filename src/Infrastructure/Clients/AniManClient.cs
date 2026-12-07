@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -13,7 +12,6 @@ using Microsoft.Extensions.Options;
 
 namespace Bounan.Downloader.Infrastructure.Clients;
 
-[SuppressMessage("Design", "CA1031:Do not catch general exception types")]
 public sealed partial class AniManClient(
     ILogger<AniManClient> logger,
     IOptions<AniManOptions> aniManOptions,
@@ -61,7 +59,7 @@ public sealed partial class AniManClient(
             string payload = Encoding.UTF8.GetString(response.Payload.ToArray());
             return JsonSerializer.Deserialize<DownloaderResponse>(payload, JsonSerializerOptions);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Log.FailedToGetVideoInfo(Logger, ex);
             return null;
@@ -90,7 +88,7 @@ public sealed partial class AniManClient(
                 Log.FailedToSendResult(Logger, response.HttpStatusCode);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Log.FailedToSendResult(Logger, ex);
         }

@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -43,7 +42,6 @@ internal partial class VideoCopyingService(
 
     private IThumbnailService ThumbnailService => thumbnailService;
 
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types")]
     public async Task ProcessVideo(IVideoKey videoKey, CancellationToken cancellationToken)
     {
         Log.ReceivedVideoKey(Logger, videoKey);
@@ -58,7 +56,7 @@ internal partial class VideoCopyingService(
                 Logger,
                 cancellationToken: innerCts.Token);
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             Log.ErrorProcessingVideo(Logger, e);
 

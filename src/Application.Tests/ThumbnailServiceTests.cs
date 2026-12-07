@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using Bounan.Common;
 using Bounan.Downloader.Application.Options;
@@ -13,7 +12,6 @@ using SkiaSharp;
 
 namespace Bounan.Downloader.Application.Tests;
 
-[SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Not required for tests")]
 internal sealed class ThumbnailServiceTests
 {
     [SetUp]
@@ -77,6 +75,9 @@ internal sealed class ThumbnailServiceTests
         // Arrange
         byte[] baseImageBytes = await File.ReadAllBytesAsync("Assets/thumbnail.jpg");
 
+        using var response = new HttpResponseMessage(HttpStatusCode.OK);
+        response.Content = new ByteArrayContent(baseImageBytes);
+
         var httpMessageHandlerMock = new Mock<HttpMessageHandler>();
         httpMessageHandlerMock
             .Protected()
@@ -84,17 +85,13 @@ internal sealed class ThumbnailServiceTests
                 "SendAsync",
                 ItExpr.IsAny<HttpRequestMessage>(),
                 ItExpr.IsAny<CancellationToken>())
-            .ReturnsAsync(
-                new HttpResponseMessage
-                {
-                    StatusCode = HttpStatusCode.OK,
-                    Content = new ByteArrayContent(baseImageBytes),
-                });
+            .ReturnsAsync(response);
 
+        using var httpClient = new HttpClient(httpMessageHandlerMock.Object);
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory
             .Setup(x => x.CreateClient(It.IsAny<string>()))
-            .Returns(new HttpClient(httpMessageHandlerMock.Object));
+            .Returns(httpClient);
 
         var shikimoriClient = new Mock<IShikimoriClient>();
         shikimoriClient
@@ -116,8 +113,9 @@ internal sealed class ThumbnailServiceTests
         // Assert
         using var image = SKBitmap.Decode(stream);
         Assert.That(image, Is.Not.Null);
-        using (var encoded = SKImage.FromBitmap(image).Encode(SKEncodedImageFormat.Png, 100))
-        using (var output = File.Create($"../../../Out/output{testId}.png"))
+        using (var source = SKImage.FromBitmap(image))
+        using (var encoded = source.Encode(SKEncodedImageFormat.Png, 100))
+        await using (var output = File.Create($"../../../Out/output{testId}.png"))
         {
             encoded.SaveTo(output);
         }
