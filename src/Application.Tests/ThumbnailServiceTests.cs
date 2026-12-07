@@ -9,8 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Moq.Protected;
 using NUnit.Framework;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 
 namespace Bounan.Downloader.Application.Tests;
 
@@ -115,22 +114,32 @@ internal sealed class ThumbnailServiceTests
             CancellationToken.None);
 
         // Assert
-        using var image = await Image.LoadAsync<Rgba32>(stream);
-        await image.SaveAsPngAsync($"../../../Out/output{testId}.jpg");
+        using var image = SKBitmap.Decode(stream);
+        Assert.That(image, Is.Not.Null);
+        using (var encoded = SKImage.FromBitmap(image).Encode(SKEncodedImageFormat.Png, 100))
+        using (var output = File.Create($"../../../Out/output{testId}.png"))
+        {
+            encoded.SaveTo(output);
+        }
+
         using (Assert.EnterMultipleScope())
         {
             Assert.That(image.Width, Is.EqualTo(320));
             Assert.That(image.Height, Is.EqualTo(180));
+            Assert.That(CountDarkPixels(image, new SKRect(180, 10, 320, 55)), Is.GreaterThan(10));
+            Assert.That(CountDarkPixels(image, new SKRect(20, 150, 125, 180)), Is.GreaterThan(10));
         }
 
-        var load = await Image.LoadAsync<Rgba32>($"Assets/sample{testId}.jpg");
+        using var load = SKBitmap.Decode($"Assets/sample{testId}.jpg");
+        Assert.That(load, Is.Not.Null);
         double mse = ComputeMse(image, load);
-        Assert.That(mse, Is.LessThan(1), "MSE is too high");
+
+        Assert.That(mse, Is.LessThan(1), "Thumbnail differs from the reference");
     }
 
-    private static double ComputeMse(Image<Rgba32> a, Image<Rgba32> b)
+    private static double ComputeMse(SKBitmap a, SKBitmap b)
     {
-        Guard.Ensure(a.Size == b.Size, "Images must be the same size");
+        Guard.Ensure(a.Width == b.Width && a.Height == b.Height, "Images must be the same size");
 
         // sum squared error over all channels
         double totalError = 0;
@@ -138,11 +147,11 @@ internal sealed class ThumbnailServiceTests
         {
             for (int x = 0; x < a.Width; x++)
             {
-                var p = a[x, y];
-                var q = b[x, y];
-                totalError += Square(p.R - q.R);
-                totalError += Square(p.G - q.G);
-                totalError += Square(p.B - q.B);
+                var p = a.GetPixel(x, y);
+                var q = b.GetPixel(x, y);
+                totalError += Square(p.Red - q.Red);
+                totalError += Square(p.Green - q.Green);
+                totalError += Square(p.Blue - q.Blue);
             }
         }
 
@@ -154,5 +163,23 @@ internal sealed class ThumbnailServiceTests
     private static double Square(double v)
     {
         return v * v;
+    }
+
+    private static int CountDarkPixels(SKBitmap image, SKRect area)
+    {
+        int count = 0;
+        for (int y = (int)area.Top; y < area.Bottom; y++)
+        {
+            for (int x = (int)area.Left; x < area.Right; x++)
+            {
+                var pixel = image.GetPixel(x, y);
+                if (pixel.Red < 80 && pixel.Green < 80 && pixel.Blue < 80)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 }

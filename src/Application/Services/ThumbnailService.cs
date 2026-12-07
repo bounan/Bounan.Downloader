@@ -7,11 +7,7 @@ using Bounan.Downloader.Application.Options;
 using Bounan.Downloader.Domain.Clients;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using SixLabors.Fonts;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Drawing.Processing;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace Bounan.Downloader.Application.Services;
 
@@ -48,11 +44,8 @@ internal partial class ThumbnailService : IThumbnailService
         ArgumentNullException.ThrowIfNull(originalThumbnailUrl);
         ArgumentNullException.ThrowIfNull(videoKey);
 
-        using var image = await GetOriginalImageAsync(originalThumbnailUrl, cancellationToken);
-        Log.GotOriginalImage(Logger, image.Width, image.Height);
-
-        // Thumbnail size is limited by Telegram
-        image.Mutate(ctx => ctx.Resize(320, 180));
+        using var original = await GetOriginalImageAsync(originalThumbnailUrl, cancellationToken);
+        Log.GotOriginalImage(Logger, original.Width, original.Height);
 
         string animeName = await ShikimoriClient.GetTitleAsync(videoKey.MyAnimeListId, cancellationToken);
         string renamedDub = GetDubName(videoKey.Dub);
@@ -61,12 +54,27 @@ internal partial class ThumbnailService : IThumbnailService
         using var thumbnail = CreateWatermark(animeName, renamedDub, videoKey.Episode, thumbnailOptions.BotId);
         Log.CreatedWatermark(Logger, thumbnail.Width, thumbnail.Height);
 
-        thumbnail.Mutate(ctx => ctx.Resize(image.Width, image.Height));
-        image.Mutate(ctx => ctx.DrawImage(thumbnail, 1));
+        // Composite at twice Telegram's thumbnail resolution to antialias the small lettering.
+        const int width = 320;
+        const int height = 180;
+        using var image = new SKBitmap(width * 2, height * 2, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(image))
+        {
+            var destination = new SKRect(0, 0, image.Width, image.Height);
+            var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+            canvas.Clear(SKColors.Transparent);
+            canvas.DrawBitmap(original, destination, sampling);
+            canvas.DrawBitmap(thumbnail, destination, sampling);
+        }
+
         Log.DrawnWatermark(Logger);
 
+        var downsampling = new SKSamplingOptions(new SKCubicResampler(1, 0)); // Cubic B-spline
+        using var reduced = image.Resize(new SKSizeI(width, height), downsampling);
+        using var composed = SKImage.FromBitmap(reduced);
+        using var encoded = composed.Encode(SKEncodedImageFormat.Jpeg, 95);
         var thumbnailStream = new MemoryStream();
-        await image.SaveAsJpegAsync(thumbnailStream, cancellationToken);
+        await encoded.AsStream().CopyToAsync(thumbnailStream, cancellationToken);
         thumbnailStream.Position = 0;
         Log.SavedThumbnail(Logger, thumbnailStream.Length);
 
@@ -78,7 +86,7 @@ internal partial class ThumbnailService : IThumbnailService
         return originalDub.Replace(".sub", " Sub", StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task<Image> GetOriginalImageAsync(
+    private async Task<SKBitmap> GetOriginalImageAsync(
         Uri originalThumbnailUrl,
         CancellationToken cancellationToken)
     {
@@ -87,77 +95,114 @@ internal partial class ThumbnailService : IThumbnailService
         _ = response.EnsureSuccessStatusCode();
 
         await using var originalImageStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var image = await Image.LoadAsync(originalImageStream, cancellationToken);
-
-        return image;
+        return SKBitmap.Decode(originalImageStream)
+            ?? throw new InvalidDataException("The thumbnail response did not contain a supported image.");
     }
 
-    private static Image<Rgba32> CreateWatermark(string animeName, string dub, int episode, string botName)
+    [SuppressMessage("Reliability", "CA2000", Justification = "Ownership is transferred to the caller.")]
+    private static SKBitmap CreateWatermark(string animeName, string dub, int episode, string botName)
     {
-        var watermark = new Image<Rgba32>(Geometry.TmbWidth, Geometry.TmbHeight);
-        watermark.Mutate(ctx =>
-        {
-            DrawBotName(botName, ctx);
-            DrawAnimeName(animeName, ctx);
-            if (episode > 0)
-            {
-                DrawEpisode(episode, ctx);
-            }
+        var watermark = new SKBitmap(Geometry.TmbWidth, Geometry.TmbHeight, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(watermark);
+        canvas.Clear(SKColors.Transparent);
 
-            if (!string.IsNullOrWhiteSpace(dub))
-            {
-                DrawDub(dub, ctx);
-            }
-        });
+        DrawBotName(canvas, botName);
+        DrawAnimeName(canvas, animeName);
+        if (episode > 0)
+        {
+            DrawEpisode(canvas, episode);
+        }
+
+        if (!string.IsNullOrWhiteSpace(dub))
+        {
+            DrawDub(canvas, dub);
+        }
 
         return watermark;
     }
 
-    private static void DrawBotName(string botName, IImageProcessingContext ctx)
+    private static void DrawBotName(SKCanvas canvas, string botName)
     {
-        _ = ctx
-            .FillPolygon(Rgba32.ParseHex("#FFFFFFE6"), Geometry.BotName.Polygon)
-            .ApplyScalingWaterMarkSimple(
-                SystemFonts.CreateFont("Roboto Light", 90),
-                botName,
-                Color.Black,
-                Geometry.BotName.TextRectangle);
+        canvas.FillPolygon(new SKColor(255, 255, 255, 230), Geometry.BotName.Polygon);
+        using var typeface = GetTypeface("Roboto Light");
+        canvas.ApplyScalingWaterMarkSimple(
+            typeface,
+            botName,
+            SKColors.Black,
+            Geometry.BotName.TextRectangle,
+            90);
     }
 
-    private static void DrawAnimeName(string animeName, IImageProcessingContext ctx)
+    private static void DrawAnimeName(SKCanvas canvas, string animeName)
     {
-        _ = ctx
-            .FillPolygon(Rgba32.ParseHex("#FF6666B3"), Geometry.AnimeName.SmallLeft.Polygon)
-            .FillPolygon(Rgba32.ParseHex("#FF6666E6"), Geometry.AnimeName.MediumLeft.Polygon)
-            .FillPolygon(Rgba32.ParseHex("#FF6666F2"), Geometry.AnimeName.Large.Polygon)
-            .FillPolygon(Rgba32.ParseHex("#FF6666E6"), Geometry.AnimeName.MediumRight.Polygon)
-            .FillPolygon(Rgba32.ParseHex("#FF6666B3"), Geometry.AnimeName.SmallRight.Polygon)
-            .ApplyScalingWaterMarkWordWrap(
-                SystemFonts.CreateFont("Roboto Medium", 150),
-                animeName.ToUpper(CultureInfo.InvariantCulture),
-                Color.White,
-                Geometry.AnimeName.Large.TextRectangle);
+        canvas.FillPolygon(new SKColor(255, 102, 102, 179), Geometry.AnimeName.SmallLeft.Polygon);
+        canvas.FillPolygon(new SKColor(255, 102, 102, 230), Geometry.AnimeName.MediumLeft.Polygon);
+        canvas.FillPolygon(new SKColor(255, 102, 102, 242), Geometry.AnimeName.Large.Polygon);
+        canvas.FillPolygon(new SKColor(255, 102, 102, 230), Geometry.AnimeName.MediumRight.Polygon);
+        canvas.FillPolygon(new SKColor(255, 102, 102, 179), Geometry.AnimeName.SmallRight.Polygon);
+        using var typeface = GetTypeface("Roboto Medium");
+        canvas.ApplyScalingWaterMarkWordWrap(
+            typeface,
+            animeName.ToUpper(CultureInfo.InvariantCulture),
+            SKColors.White,
+            Geometry.AnimeName.Large.TextRectangle,
+            150);
     }
 
-    private static void DrawEpisode(int episode, IImageProcessingContext ctx)
+    private static void DrawEpisode(SKCanvas canvas, int episode)
     {
-        _ = ctx
-            .FillPolygon(Rgba32.ParseHex("#FFFFFFE6"), Geometry.Episode.Polygon)
-            .ApplyScalingWaterMarkSimple(
-                SystemFonts.CreateFont("Roboto Medium", 90),
-                $"Ð¡Ð•Ð Ð˜Ð¯ {episode}",
-                Color.Black,
-                Geometry.Episode.TextRectangle);
+        canvas.FillPolygon(new SKColor(255, 255, 255, 230), Geometry.Episode.Polygon);
+        using var typeface = GetTypeface("Roboto Medium");
+        canvas.ApplyScalingWaterMarkSimple(
+            typeface,
+            $"ÑÅÐÈß {episode}",
+            SKColors.Black,
+            Geometry.Episode.TextRectangle,
+            90);
     }
 
-    private static void DrawDub(string dub, IImageProcessingContext ctx)
+    private static void DrawDub(SKCanvas canvas, string dub)
     {
-        _ = ctx
-            .FillPolygon(Rgba32.ParseHex("#FFFFFFE6"), Geometry.Dub.Polygon)
-            .ApplyScalingWaterMarkWordWrap(
-                SystemFonts.CreateFont("Roboto Medium", 90),
-                dub,
-                Color.Black,
-                Geometry.Dub.TextRectangle);
+        canvas.FillPolygon(new SKColor(255, 255, 255, 230), Geometry.Dub.Polygon);
+        using var typeface = GetTypeface("Roboto Medium");
+        canvas.ApplyScalingWaterMarkWordWrap(
+            typeface,
+            dub,
+            SKColors.Black,
+            Geometry.Dub.TextRectangle,
+            90);
+    }
+
+    private static SKTypeface GetTypeface(string familyName)
+    {
+        string fileName = familyName switch
+        {
+            "Roboto Light" => "Roboto-Light.ttf",
+            "Roboto Medium" => "Roboto-Medium.ttf",
+            _ => "Roboto-Regular.ttf",
+        };
+
+        string[] candidates =
+        [
+            Path.Combine("/usr/share/fonts/roboto", fileName),
+            Path.Combine("/usr/share/fonts/TTF", fileName),
+            Path.Combine("/usr/share/fonts/truetype/roboto", fileName),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), fileName),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Fonts", fileName),
+            Path.Combine("/usr/share/fonts/roboto", "Roboto-Regular.ttf"),
+            Path.Combine("/usr/share/fonts/TTF", "Roboto-Regular.ttf"),
+            Path.Combine("/usr/share/fonts/truetype/roboto", "Roboto-Regular.ttf"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "Roboto-Regular.ttf"),
+        ];
+
+        foreach (string candidate in candidates)
+        {
+            if (File.Exists(candidate))
+            {
+                return SKTypeface.FromFile(candidate);
+            }
+        }
+
+        return SKTypeface.FromFamilyName(familyName) ?? SKTypeface.Default;
     }
 }

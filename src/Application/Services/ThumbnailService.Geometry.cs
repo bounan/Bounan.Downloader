@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using SixLabors.ImageSharp;
+using SkiaSharp;
+using PointF = SkiaSharp.SKPoint;
+using RectangleF = SkiaSharp.SKRect;
 
 namespace Bounan.Downloader.Application.Services;
 
@@ -34,8 +36,8 @@ internal partial class ThumbnailService
             public static RectangleF TextRectangle => new(
                 TopLeft.X,
                 TopLeft.Y + TextPadding,
-                BaseWidth - (TextPadding * 2),
-                Height - (TextPadding * 2));
+                TopLeft.X + BaseWidth - (2 * TextPadding),
+                TopLeft.Y + Height - TextPadding);
         }
 
         public static class AnimeName
@@ -64,8 +66,8 @@ internal partial class ThumbnailService
                 public static RectangleF TextRectangle => new(
                     TopLeft.X,
                     TopLeft.Y + TextPadding,
-                    BaseWidth,
-                    Height - (TextPadding * 2));
+                    TopLeft.X + BaseWidth,
+                    TopLeft.Y + Height - TextPadding);
             }
 
             public static class MediumLeft
@@ -165,8 +167,8 @@ internal partial class ThumbnailService
             public static RectangleF TextRectangle => new(
                 TopLeft.X,
                 TopLeft.Y + TextPadding,
-                BaseWidth,
-                Height - (TextPadding * 2));
+                TopLeft.X + BaseWidth,
+                TopLeft.Y + Height - TextPadding);
         }
 
         public static class Dub
@@ -190,8 +192,8 @@ internal partial class ThumbnailService
             public static RectangleF TextRectangle => new(
                 TopLeft.X,
                 TopLeft.Y + TextPadding,
-                BaseWidth - ExtraWidth,
-                Height - (TextPadding * 2));
+                TopLeft.X + BaseWidth - ExtraWidth,
+                TopLeft.Y + Height - TextPadding);
         }
     }
 }
