@@ -30,6 +30,7 @@ internal sealed class DownloaderCdkStack : Stack
         var user = new User(this, "User");
 
         var image = BuildAndPushWorkerImage(user);
+        Out("ImageUri", image.ImageUri);
 
         var videoRegisteredQueue = CreateVideoRegisteredQueue(config, user);
         GrantPermissionsForLambdas(config, user);
