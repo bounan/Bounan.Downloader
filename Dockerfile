@@ -1,5 +1,5 @@
 ﻿
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:adc02be8b87957d07208a4a3e51775935b33bad3317de8c45b1e67357b4c073b AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS build
 WORKDIR /src
 
 COPY ["Directory.Build.props", "Directory.Packages.props", "./"]
@@ -16,7 +16,7 @@ WORKDIR /src/Worker
 
 RUN dotnet publish "Worker.csproj" --no-restore --self-contained true --configuration Release --runtime linux-musl-x64 --output /app/publish
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine@sha256:f8a0978d56136514d1d2f9c893a8797eb47d42f6522da7b8d1b2fcdc51e95198 AS final
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine@sha256:52a2a345be27cc05c35f20bdcb4fa7cdfe9dac0ee7d8b8cd9114d2a44a96b7f5 AS final
 
 VOLUME /tmp/bounan-downloader
 

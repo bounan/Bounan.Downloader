@@ -75,7 +75,7 @@ internal sealed class ShikimoriClientTests
     }
 
     [Test]
-    public void GetTitleAsync_ThrowsInvalidOperation_WhenAnimeNotFound()
+    public async Task GetTitleAsync_ThrowsInvalidOperation_WhenAnimeNotFound()
     {
         const string json = "{\"data\":{\"animes\":[]}}";
 
@@ -91,12 +91,12 @@ internal sealed class ShikimoriClientTests
 
         var sut = new ShikimoriClient(factory);
 
-        Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await sut.GetTitleAsync(21, CancellationToken.None));
     }
 
     [Test]
-    public void GetTitleAsync_ThrowsInvalidOperation_WhenWrongId()
+    public async Task GetTitleAsync_ThrowsInvalidOperation_WhenWrongId()
     {
         const string json = """
                             {
@@ -124,13 +124,13 @@ internal sealed class ShikimoriClientTests
 
         var sut = new ShikimoriClient(factory);
 
-        var ex = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await sut.GetTitleAsync(21, CancellationToken.None));
         Assert.That(ex.Message, Does.Contain("Received wrong anime"));
     }
 
     [Test]
-    public void GetTitleAsync_ThrowsHttpRequestException_OnNonSuccessStatus()
+    public async Task GetTitleAsync_ThrowsHttpRequestException_OnNonSuccessStatus()
     {
         using var handler = new TestHttpMessageHandler((_, _) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)));
@@ -140,7 +140,7 @@ internal sealed class ShikimoriClientTests
 
         var sut = new ShikimoriClient(factory);
 
-        Assert.ThrowsAsync<HttpRequestException>(async () => await sut.GetTitleAsync(21, CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(async () => await sut.GetTitleAsync(21, CancellationToken.None));
     }
 
     private sealed class FakeHttpClientFactory(HttpClient client)

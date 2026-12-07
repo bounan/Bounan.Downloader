@@ -25,7 +25,7 @@ internal sealed class ThumbnailServiceTests
     }
 
     [Test]
-    public void GetThumbnailPngStreamAsync_OriginalThumbnailUrlIsNull_ThrowsArgumentNullException()
+    public async Task GetThumbnailPngStreamAsync_OriginalThumbnailUrlIsNull_ThrowsArgumentNullException()
     {
         // Arrange
         var thumbnailService = new ThumbnailService(
@@ -39,11 +39,11 @@ internal sealed class ThumbnailServiceTests
             await thumbnailService.GetThumbnailJpegStreamAsync(null!, Mock.Of<IVideoKey>(), CancellationToken.None);
 
         // Assert
-        Assert.ThrowsAsync<ArgumentNullException>(Act, "Value cannot be null. (Parameter 'originalThumbnailUrl')");
+        await Assert.ThrowsAsync<ArgumentNullException>(Act, "Value cannot be null. (Parameter 'originalThumbnailUrl')");
     }
 
     [Test]
-    public void GetThumbnailPngStreamAsync_VideoKeyIsNull_ThrowsArgumentNullException()
+    public async Task GetThumbnailPngStreamAsync_VideoKeyIsNull_ThrowsArgumentNullException()
     {
         // Arrange
         var thumbnailService = new ThumbnailService(
@@ -60,7 +60,7 @@ internal sealed class ThumbnailServiceTests
                 CancellationToken.None);
 
         // Assert
-        Assert.ThrowsAsync<ArgumentNullException>(Act, "Value cannot be null. (Parameter 'videoKey')");
+        await Assert.ThrowsAsync<ArgumentNullException>(Act, "Value cannot be null. (Parameter 'videoKey')");
     }
 
     [TestCase(
