@@ -152,7 +152,7 @@ internal partial class ThumbnailService : IThumbnailService
         using var typeface = GetTypeface("Roboto Medium");
         canvas.ApplyScalingWaterMarkSimple(
             typeface,
-            $"ÑÅÐÈß {episode}",
+            $"Ð¡Ð•Ð Ð˜Ð¯ {episode}",
             SKColors.Black,
             Geometry.Episode.TextRectangle,
             90);
