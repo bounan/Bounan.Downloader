@@ -25,7 +25,6 @@ internal sealed class DownloaderCdkStack : Stack
         : base(scope, id, props)
     {
         var config = new DownloaderCdkStackConfig(this, "bounan:", "/bounan/downloader/deploy-config/");
-        Out("Config", JsonConvert.SerializeObject(config));
 
         var user = new User(this, "User");
 
